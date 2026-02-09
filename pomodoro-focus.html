@@ -1,0 +1,861 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Pomodoro Focus</title>
+    <!-- jsPDF library for PDF generation -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+            min-height: 100vh;
+            color: #fff;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 30px;
+        }
+
+        @media (max-width: 768px) {
+            .container {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        h1 {
+            grid-column: 1 / -1;
+            text-align: center;
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+            background: linear-gradient(90deg, #e94560, #ff6b6b, #feca57);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .card {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            border-radius: 20px;
+            padding: 30px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+        }
+
+        .timer-section {
+            text-align: center;
+        }
+
+        .timer-display {
+            font-size: 4rem;
+            font-weight: bold;
+            margin: 20px 0;
+            font-family: 'Courier New', monospace;
+            text-shadow: 0 0 20px rgba(233, 69, 96, 0.5);
+        }
+
+        .timer-display.work { color: #e94560; }
+        .timer-display.break { color: #4ecdc4; }
+
+        .status {
+            font-size: 1.5rem;
+            margin-bottom: 20px;
+            padding: 10px 20px;
+            border-radius: 30px;
+            display: inline-block;
+        }
+
+        .status.work {
+            background: rgba(233, 69, 96, 0.3);
+            color: #ff6b6b;
+        }
+
+        .status.break {
+            background: rgba(78, 205, 196, 0.3);
+            color: #4ecdc4;
+        }
+
+        .timer-buttons {
+            display: flex;
+            gap: 15px;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+
+        .btn {
+            padding: 15px 30px;
+            font-size: 1rem;
+            border: none;
+            border-radius: 50px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-weight: bold;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .btn-start {
+            background: linear-gradient(135deg, #e94560, #ff6b6b);
+            color: #fff;
+        }
+
+        .btn-start:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 10px 20px rgba(233, 69, 96, 0.4);
+        }
+
+        .btn-pause {
+            background: linear-gradient(135deg, #feca57, #ff9f43);
+            color: #1a1a2e;
+        }
+
+        .btn-pause:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 10px 20px rgba(254, 202, 87, 0.4);
+        }
+
+        .btn-reset {
+            background: linear-gradient(135deg, #576574, #8395a7);
+            color: #fff;
+        }
+
+        .btn-reset:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 10px 20px rgba(87, 101, 116, 0.4);
+        }
+
+        .btn-break {
+            background: linear-gradient(135deg, #4ecdc4, #44bd32);
+            color: #1a1a2e;
+        }
+
+        .btn-break:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 10px 20px rgba(78, 205, 196, 0.4);
+        }
+
+        .progress-container {
+            position: relative;
+            width: 350px;
+            height: 250px;
+            margin: 0 auto;
+        }
+
+        .progress-ring {
+            transform: rotate(-90deg);
+        }
+
+        .progress-ring-circle {
+            stroke-dasharray: 691;
+            stroke-dashoffset: 0;
+            transition: stroke-dashoffset 1s linear;
+        }
+
+        .timer-center {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            text-align: center;
+        }
+
+        .todo-section h2 {
+            color: #feca57;
+            margin-bottom: 20px;
+            font-size: 1.5rem;
+        }
+
+        .todo-input-container {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+
+        .todo-input {
+            flex: 1;
+            padding: 15px;
+            border: none;
+            border-radius: 10px;
+            background: rgba(255, 255, 255, 0.1);
+            color: #fff;
+            font-size: 1rem;
+        }
+
+        .todo-input::placeholder {
+            color: rgba(255, 255, 255, 0.5);
+        }
+
+        .todo-input:focus {
+            outline: none;
+            box-shadow: 0 0 0 2px #e94560;
+        }
+
+        .btn-add {
+            padding: 15px 25px;
+            background: linear-gradient(135deg, #e94560, #ff6b6b);
+            color: #fff;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            font-size: 1.2rem;
+            transition: all 0.3s ease;
+        }
+
+        .btn-add:hover {
+            transform: scale(1.05);
+        }
+
+        .todo-list {
+            list-style: none;
+            max-height: 300px;
+            overflow-y: auto;}
+
+        .todo-list::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        .todo-list::-webkit-scrollbar-thumb {
+            background: rgba(233, 69, 96, 0.5);
+            border-radius: 4px;
+        }
+
+        .todo-item {
+            display: flex;
+            align-items: center;
+            padding: 15px;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 10px;
+            margin-bottom: 10px;
+            transition: all 0.3s ease;
+            animation: slideIn 0.3s ease;
+        }
+
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateX(-20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateX(0);
+            }
+        }
+
+        .todo-item:hover {
+            background: rgba(255, 255, 255, 0.1);
+        }
+
+        .todo-item.completed {
+            opacity: 0.5;
+        }
+
+        .todo-item.completed .todo-text {
+            text-decoration: line-through;
+        }
+
+        .todo-checkbox {
+            width: 24px;
+            height: 24px;
+            margin-right: 15px;
+            cursor: pointer;
+            accent-color: #e94560;
+        }
+
+        .todo-text {
+            flex: 1;
+            font-size: 1rem;
+        }
+
+        .todo-delete {
+            background: none;
+            border: none;
+            color: #e94560;
+            font-size: 1.2rem;
+            cursor: pointer;
+            opacity: 0;
+            transition: opacity 0.3s ease;
+        }
+
+        .todo-item:hover .todo-delete {
+            opacity: 1;
+        }
+
+        .stats {
+            grid-column: 1 / -1;
+            display: flex;
+            justify-content: center;
+            gap: 40px;
+            flex-wrap: wrap;
+        }
+
+        .stat-item {
+            text-align: center;
+            padding: 20px 40px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 15px;
+        }
+
+        .stat-number {
+            font-size: 2.5rem;
+            font-weight: bold;
+            color: #feca57;
+        }
+
+        .stat-label {
+            font-size: 0.9rem;
+            color: rgba(255, 255, 255, 0.7);
+            margin-top: 5px;
+        }
+
+        .notification {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            padding: 20px 30px;
+            background: linear-gradient(135deg, #e94560, #ff6b6b);
+            border-radius: 10px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+            transform: translateX(400px);
+            transition: transform 0.5s ease;
+            z-index: 1000;
+        }
+
+        .notification.show {
+            transform: translateX(0);
+        }
+
+        .notification.break-notification {
+            background: linear-gradient(135deg, #4ecdc4, #44bd32);
+        }
+
+        .emoji {
+            font-size: 3rem;
+            animation: bounce 1s infinite;
+        }
+
+        @keyframes bounce {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-10px); }
+        }
+
+        /* Download button styles */
+        .btn-download {
+            background: linear-gradient(135deg, #9b59b6, #8e44ad);
+            color: #fff;
+            margin-top: 15px;
+            width: 100%;
+            display: none;
+        }
+
+        .btn-download:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 10px 20px rgba(155, 89, 182, 0.4);
+        }
+
+        .btn-download.show {
+            display: block;animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(155, 89, 182, 0.4); }
+            50% { box-shadow: 0 0 20px 10px rgba(155, 89, 182, 0.2); }
+        }
+
+        .all-done-message {
+            text-align: center;
+            padding: 20px;
+            background: linear-gradient(135deg, rgba(46, 204, 113, 0.3), rgba(39, 174, 96, 0.3));
+            border-radius: 15px;
+            margin-top: 15px;
+            display: none;
+        }
+
+        .all-done-message.show {
+            display: block;animation: celebrate 0.5s ease;
+        }
+
+        @keyframes celebrate {
+            0% { transform: scale(0.8); opacity: 0; }
+            50% { transform: scale(1.05); }
+            100% { transform: scale(1); opacity: 1; }
+        }
+
+        .all-done-message h3 {
+            color: #2ecc71;
+            font-size: 1.3rem;
+            margin-bottom: 10px;
+        }
+
+        .all-done-message p {
+            color: rgba(255, 255, 255, 0.8);
+        }
+
+.btn-download-all {
+    background: linear-gradient(135deg, #3498db, #2980b9);
+    color: #fff;
+    margin-top: 15px;
+    width: 100%;
+}
+
+.btn-download-all:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 10px 20px rgba(52, 152, 219, 0.4);
+}
+
+    </style>
+</head>
+<body>
+<div class="container">
+    <h1>🍅 Pomodoro Focus Timer</h1>
+
+    <div class="card timer-section">
+        <div class="status work" id="status">🎯 Focus Time</div>
+
+        <div class="progress-container">
+            <svg class="progress-ring" width="250" height="250">
+                <circle
+                        class="progress-ring-circle"
+                        id="progress-circle"
+                        stroke="#e94560"
+                        stroke-width="8"
+                        fill="transparent"
+                        r="110"
+                        cx="125"
+                        cy="125"
+                />
+            </svg>
+            <div class="timer-center">
+                <div class="timer-display work" id="timer">25:00</div>
+                <div class="emoji" id="emoji">🍅</div>
+            </div>
+        </div>
+
+        <div class="timer-buttons">
+            <button class="btn btn-start" id="startBtn" onclick="startTimer()">▶ Start</button>
+            <button class="btn btn-pause" id="pauseBtn" onclick="pauseTimer()" style="display:none;">⏸ Pause</button>
+            <button class="btn btn-reset" onclick="resetTimer()">🔄 Reset</button>
+            <button class="btn btn-break" onclick="startBreak()">☕ Break</button>
+        </div>
+    </div>
+
+    <div class="card todo-section">
+        <h2>📝 Today's Tasks</h2>
+
+        <div class="todo-input-container">
+            <input type="text" class="todo-input" id="todoInput" placeholder="Add a new task..."
+                   onkeypress="handleKeyPress(event)">
+            <button class="btn-add" onclick="addTodo()">+</button>
+        </div>
+
+        <ul class="todo-list" id="todoList"></ul>
+
+        <div class="all-done-message" id="allDoneMessage">
+            <h3>🎉 All Tasks Completed!</h3>
+            <p>Great job! Download your completed task list below.</p>
+        </div>
+
+        <button class="btn btn-download" id="downloadBtn" onclick="downloadPDF()">📄 Download Todo List as PDF</button>
+        <button class="btn btn-download-all" onclick="downloadAllTasksPDF()">📋 Download All Tasks as PDF</button>
+
+    </div>
+
+    <div class="stats">
+        <div class="stat-item">
+            <div class="stat-number" id="completedPomodoros">0</div>
+            <div class="stat-label">Pomodoros Completed</div>
+        </div>
+        <div class="stat-item">
+            <div class="stat-number" id="completedTasks">0</div>
+            <div class="stat-label">Tasks Done</div>
+        </div>
+        <div class="stat-item">
+            <div class="stat-number" id="totalFocusTime">0m</div>
+            <div class="stat-label">Focus Time</div>
+        </div>
+    </div>
+</div>
+
+<div class="notification" id="notification">
+    <span id="notificationText">Time's up! Take a break! ☕</span>
+</div>
+
+<script>
+    let timeLeft = 25 * 60;
+    let totalTime = 25 * 60;
+    let timerInterval = null;
+    let isRunning = false;
+    let isBreak = false;
+    let completedPomodoros = 0;
+    let totalFocusMinutes = 0;
+
+    const timerDisplay = document.getElementById('timer');
+    const startBtn = document.getElementById('startBtn');
+    const pauseBtn = document.getElementById('pauseBtn');
+    const statusEl = document.getElementById('status');
+    const emojiEl = document.getElementById('emoji');
+    const progressCircle = document.getElementById('progress-circle');
+    const notification = document.getElementById('notification');
+    const notificationText = document.getElementById('notificationText');
+
+    const circumference = 2 * Math.PI * 110;
+    progressCircle.style.strokeDasharray = circumference;
+
+    function updateDisplay() {
+        const minutes = Math.floor(timeLeft / 60);
+        const seconds = timeLeft % 60;
+        timerDisplay.textContent = `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+
+        const progress = timeLeft / totalTime;
+        const offset = circumference * (1 - progress);
+        progressCircle.style.strokeDashoffset = offset;
+    }
+
+    function startTimer() {
+        if (isRunning) return;
+
+        isRunning = true;
+        startBtn.style.display = 'none';
+        pauseBtn.style.display = 'inline-block';
+
+        timerInterval = setInterval(() => {
+            timeLeft--;
+            updateDisplay();
+
+            if (timeLeft <= 0) {
+                clearInterval(timerInterval);
+                isRunning = false;
+                playSound();
+
+                if (!isBreak) {
+                    // Focus time completed - auto start break
+                    completedPomodoros++;
+                    totalFocusMinutes += 25;
+                    document.getElementById('completedPomodoros').textContent = completedPomodoros;
+                    document.getElementById('totalFocusTime').textContent = `${totalFocusMinutes}m`;
+
+                    showNotification("🎉 Great work! Now break time for 5 minutes!", true);
+
+                    // Auto start break after 2 seconds
+                    setTimeout(() => {
+                        autoStartBreak();
+                    }, 2000);
+                } else {
+                    // Break completed - ready for focus
+                    showNotification("☕ Break over! Ready to focus again?", false);
+                    resetToFocus();
+                }
+            }
+        }, 1000);
+    }
+
+    function autoStartBreak() {
+        isBreak = true;
+        timeLeft = 5 * 60;
+        totalTime = 5 * 60;
+
+        timerDisplay.className = 'timer-display break';
+        statusEl.className = 'status break';
+        statusEl.textContent = '☕ Break Time - 5 Minutes';
+        emojiEl.textContent = '☕';
+        progressCircle.setAttribute('stroke', '#4ecdc4');
+
+        updateDisplay();
+
+        // Auto start the break timer
+        startTimer();
+    }
+
+    function resetToFocus() {
+        isBreak = false;
+        timeLeft = 25 * 60;
+        totalTime = 25 * 60;
+
+        timerDisplay.className = 'timer-display work';
+        statusEl.className = 'status work';
+        statusEl.textContent = '🎯 Focus Time';
+        emojiEl.textContent = '🍅';
+        progressCircle.setAttribute('stroke', '#e94560');
+
+        startBtn.style.display = 'inline-block';
+        pauseBtn.style.display = 'none';
+
+        updateDisplay();}
+
+    function pauseTimer() {
+        clearInterval(timerInterval);
+        isRunning = false;
+        startBtn.style.display = 'inline-block';
+        pauseBtn.style.display = 'none';
+    }
+
+    function resetTimer() {
+        clearInterval(timerInterval);
+        isRunning = false;
+        resetToFocus();
+    }
+
+    function startBreak() {
+        clearInterval(timerInterval);
+        isRunning = false;
+        isBreak = true;
+        timeLeft = 5 * 60;
+        totalTime = 5 * 60;
+
+        timerDisplay.className = 'timer-display break';
+        statusEl.className = 'status break';
+        statusEl.textContent = '☕ Break Time - 5 Minutes';
+        emojiEl.textContent = '☕';
+        progressCircle.setAttribute('stroke', '#4ecdc4');
+
+        startBtn.style.display = 'inline-block';
+        pauseBtn.style.display = 'none';
+
+        updateDisplay();}
+
+    function showNotification(message, isBreakNotification) {
+        notificationText.textContent = message;
+        notification.classList.remove('break-notification');
+        if (isBreakNotification) {
+            notification.classList.add('break-notification');
+        }
+        notification.classList.add('show');
+        setTimeout(() => {
+            notification.classList.remove('show');
+        }, 5000);
+    }
+
+    function playSound() {
+        const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+
+        // Play multiple beeps for attention
+        for (let i = 0; i < 3; i++) {
+            setTimeout(() => {
+                const oscillator = audioContext.createOscillator();
+                const gainNode = audioContext.createGain();
+
+                oscillator.connect(gainNode);
+                gainNode.connect(audioContext.destination);
+
+                oscillator.frequency.value = isBreak ? 600 : 800;
+                oscillator.type = 'sine';
+                gainNode.gain.value = 0.3;
+
+                oscillator.start();
+                setTimeout(() => oscillator.stop(), 200);
+            }, i * 300);
+        }
+    }
+
+    // Todo functionality
+    let todos = [];
+    let completedTasks = 0;
+
+    function addTodo() {
+        const input = document.getElementById('todoInput');
+        const text = input.value.trim();
+
+        if (text === '') return;
+
+        const todo = {
+            id: Date.now(),
+            text: text,
+            completed: false,
+            completedAt: null
+        };
+
+        todos.push(todo);
+        input.value = '';
+        renderTodos();
+        checkAllCompleted();
+    }
+
+    function handleKeyPress(event) {
+        if (event.key === 'Enter') {
+            addTodo();
+        }
+    }
+
+    function toggleTodo(id) {
+        const todo = todos.find(t => t.id === id);
+        if (todo) {
+            todo.completed = !todo.completed;
+            todo.completedAt = todo.completed ? new Date().toLocaleString() : null;
+
+            if (todo.completed) {
+                completedTasks++;
+            } else {
+                completedTasks--;
+            }
+            document.getElementById('completedTasks').textContent = completedTasks;
+            renderTodos();
+            checkAllCompleted();
+        }
+    }
+
+    function deleteTodo(id) {
+        const todo = todos.find(t => t.id === id);
+        if (todo && todo.completed) {
+            completedTasks--;
+            document.getElementById('completedTasks').textContent = completedTasks;
+        }
+        todos = todos.filter(t => t.id !== id);
+        renderTodos();
+        checkAllCompleted();
+    }
+
+    function renderTodos() {
+        const list = document.getElementById('todoList');
+        list.innerHTML = todos.map(todo => `
+            <li class="todo-item ${todo.completed ? 'completed' : ''}">
+                <input type="checkbox" class="todo-checkbox"
+                       ${todo.completed ? 'checked' : ''}
+                       onchange="toggleTodo(${todo.id})">
+                <span class="todo-text">${escapeHtml(todo.text)}</span>
+                <button class="todo-delete" onclick="deleteTodo(${todo.id})">🗑️</button>
+            </li>
+        `).join('');
+    }
+
+    function escapeHtml(text) {
+        const div = document.createElement('div');
+        div.textContent = text;
+        return div.innerHTML;
+    }
+
+    function checkAllCompleted() {
+        const downloadBtn = document.getElementById('downloadBtn');
+        const allDoneMessage = document.getElementById('allDoneMessage');
+
+        if (todos.length > 0 && todos.every(t => t.completed)) {
+            downloadBtn.classList.add('show');
+            allDoneMessage.classList.add('show');
+            showNotification("🎉 All tasks completed! You can download your list now!", false);
+        } else {
+            downloadBtn.classList.remove('show');
+            allDoneMessage.classList.remove('show');
+        }
+    }
+
+function downloadAllTasksPDF() {
+    if (todos.length === 0) {
+        showNotification("No tasks to download!", false);
+        return;
+    }
+
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF();
+
+    const today = new Date().toLocaleDateString('en-US', {
+        weekday: 'long',
+        year: 'numeric',
+        month: 'long',
+        day: 'numeric'
+    });
+
+    // Title
+    doc.setFontSize(24);
+    doc.setTextColor(52, 152, 219);
+    doc.text('Pomodoro Focus - Task Report', 105, 20, { align: 'center' });
+
+    // Date
+    doc.setFontSize(12);
+    doc.setTextColor(100, 100, 100);
+    doc.text(today, 105, 30, { align: 'center' });
+
+    // Pomodoro Stats
+    doc.setFontSize(14);
+    doc.setTextColor(0, 0, 0);
+    doc.text(`Pomodoros Completed: ${completedPomodoros}`, 20, 50);
+    doc.text(`Total Focus Time: ${totalFocusMinutes} minutes`, 20, 60);
+
+    // Task Stats
+    doc.text(`Total Tasks: ${todos.length}`, 20, 75);
+    doc.text(`Completed: ${todos.filter(t => t.completed).length}`, 20, 85);
+    doc.text(`Pending: ${todos.filter(t => !t.completed).length}`, 20, 95);
+
+    // Line separator
+    doc.setDrawColor(52, 152, 219);
+    doc.setLineWidth(0.5);
+    doc.line(20, 105, 190, 105);
+
+    // Tasks header
+    doc.setFontSize(16);
+    doc.setTextColor(52, 152, 219);
+    doc.text('All Tasks', 20, 120);
+
+    // Tasks
+    let yPosition = 135;
+    todos.forEach((todo, index) => {
+        if (yPosition > 270) {
+            doc.addPage();
+            yPosition = 20;
+        }
+
+        // Draw checkbox
+        doc.setDrawColor(100, 100, 100);
+        doc.setLineWidth(0.3);
+        doc.rect(20, yPosition - 4, 5, 5);
+
+        if (todo.completed) {
+            // Draw green checkmark for completed
+            doc.setDrawColor(46, 204, 113);
+            doc.setLineWidth(0.8);
+            doc.line(21, yPosition - 1, 22.5, yPosition);
+            doc.line(22.5, yPosition, 24, yPosition - 3);
+        } else {
+            // Draw red X for pending
+            doc.setDrawColor(231, 76, 60);
+            doc.setLineWidth(0.8);
+            doc.line(20.5, yPosition - 3.5, 24.5, yPosition + 0.5);
+            doc.line(24.5, yPosition - 3.5, 20.5, yPosition + 0.5);
+        }
+
+        // Task number and text with status
+        doc.setFontSize(12);
+        if (todo.completed) {
+            doc.setTextColor(100, 100, 100);
+        } else {
+            doc.setTextColor(231, 76, 60);
+        }
+        const status = todo.completed ? '[Done]' : '[Pending]';
+        const taskText = `${index + 1}. ${todo.text} ${status}`;
+        doc.text(taskText, 28, yPosition);
+
+        if (todo.completedAt) {
+            doc.setFontSize(9);
+            doc.setTextColor(100, 100, 100);
+            doc.text(`Completed: ${todo.completedAt}`, 28, yPosition + 5);
+            yPosition += 7;
+        }
+
+        yPosition += 12;
+    });
+
+    // Footer
+    doc.setFontSize(10);
+    doc.setTextColor(150, 150, 150);
+    doc.text('Generated by Pomodoro Focus Timer', 105, 285, { align: 'center' });
+
+    doc.save(`pomodoro-all-tasks-${new Date().toISOString().split('T')[0]}.pdf`);
+    showNotification("PDF downloaded successfully!", false);
+}
+
+
+
+
+    updateDisplay();
+</script>
+</body>
+</html>
